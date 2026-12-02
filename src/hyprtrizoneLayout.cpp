@@ -1267,7 +1267,9 @@ void CHyprtrizoneAlgorithm::newTarget(SP<Layout::ITarget> target) {
     // Determine zone based on active/anchor window
     auto anchorIt = findSideAnchorIt();
 
-    eHyprtrizoneZone activeZone = getActiveZone();
+    // A window tiled again after floating still has focus, and its own node only holds the placeholder zone.
+    const bool       incomingFocused = Desktop::focusState()->window() == target->window();
+    eHyprtrizoneZone activeZone      = incomingFocused ? HYPRTRIZONE_ZONE_CENTER : getActiveZone();
 
     if (anchorIt != m_nodes.end())
         node.zone = anchorIt->zone;
@@ -1541,6 +1543,16 @@ void CHyprtrizoneAlgorithm::movedTarget(SP<Layout::ITarget> target, std::optiona
             recalculate();
             return;
         }
+    }
+
+    // Tiling a floating window again (togglefloating, the float gesture) places it like a new window. A drag
+    // also floats the window while it moves, so it keeps the slot it came from.
+    if (!isDrag && target->wasTiling()) {
+        if (PWINDOW)
+            s_zoneCacheByStableID.erase(PWINDOW->m_stableID);
+
+        newTarget(target);
+        return;
     }
 
     // Default path: no drag context or no window under cursor

@@ -50,6 +50,8 @@ let
       input = {
         kb_layout = "us",
         follow_mouse = 1,
+        -- wtype sends keycodes from its own keymap; binds have to match its keysyms.
+        resolve_binds_by_sym = true,
       },
       debug = {
         disable_logs = false,
@@ -76,6 +78,10 @@ let
     hl.window_rule({ name = "tz-pair", match = { title = "^tz-pair.*$" }, tag = "+tzpair" })
     hl.window_rule({ name = "tz-wheel", match = { title = "^tz-wheel.*$" }, tag = "+tzright" })
     hl.window_rule({ name = "tz-close-left", match = { title = "^tz-close-left$" }, tag = "+tzleft" })
+    hl.window_rule({ name = "tz-float-game", match = { title = "^tz-float-game$" }, tag = "+tzcenter" })
+
+    -- A keyboard key starts the drag, so the test can hold it with wtype while the cursor moves.
+    hl.bind("SUPER + F12", hl.dsp.window.drag(), { mouse = true })
   '';
 
 in
@@ -528,6 +534,110 @@ in
     wait_for("tz-close-next to open on side_bias", lambda: client("tz-close-next") is not None and zone_of("tz-close-next") == "right")
     for title in ["tz-close-left", "tz-close-center", "tz-close-next"]:
         close(title)
+    dispatch_lua('hl.dsp.focus({ workspace = "1" })')
+    wait_for("workspace 1 to be active", lambda: json.loads(hypr("-j activeworkspace"))["id"] == 1)
+
+    # Tiling a floating window again places it like a newly opened window. side_bias is left here, so a
+    # window that wrongly reads its own placeholder zone (right) or its cached slot shows up on the wrong side.
+    def toggle_float(title):
+        dispatch_lua('hl.dsp.window.float({ action = "toggle", window = "title:^' + title + '$" })')
+
+    def floating(title):
+        c = client(title)
+        return c is not None and c["floating"]
+
+    hypr("eval " + shlex.quote('hl.config({ plugin = { hyprtrizone = { side_bias = "left" } } })'))
+    dispatch_lua('hl.dsp.focus({ workspace = "4" })')
+    wait_for("workspace 4 to be active", lambda: json.loads(hypr("-j activeworkspace"))["id"] == 4)
+    dispatch_lua("hl.dsp.cursor.move({ x = 960, y = 540 })")
+    spawn("tz-float-master")
+    wait_for("tz-float-master to take the center", lambda: client("tz-float-master") is not None and zone_of("tz-float-master") == "center")
+    spawn("tz-float-side")
+    wait_for("tz-float-side to open on side_bias", lambda: client("tz-float-side") is not None and zone_of("tz-float-side") == "left")
+    spawn("tz-float-game")
+    wait_for(
+        "tz-float-game to evict the untagged master",
+        lambda: client("tz-float-game") is not None and zone_of("tz-float-game") == "center" and zone_of("tz-float-master") == "left",
+    )
+
+    # Floating the game promotes the top left window. Tiling the game again evicts it, as opening it did.
+    toggle_float("tz-float-game")
+    wait_for("tz-float-side to be promoted", lambda: floating("tz-float-game") and zone_of("tz-float-side") == "center")
+    toggle_float("tz-float-game")
+    hold(
+        "tz-float-game to evict the promoted window again",
+        lambda: not floating("tz-float-game")
+        and zone_of("tz-float-game") == "center"
+        and zone_of("tz-float-side") == "left"
+        and zone_of("tz-float-master") == "left",
+    )
+
+    # An untagged master that is floated and tiled again leaves the center to the promoted window.
+    close("tz-float-game")
+    wait_for("tz-float-master to be promoted", lambda: zone_of("tz-float-master") == "center")
+    focus("tz-float-master")
+    toggle_float("tz-float-master")
+    wait_for("tz-float-side to be promoted", lambda: floating("tz-float-master") and zone_of("tz-float-side") == "center")
+    toggle_float("tz-float-master")
+    hold(
+        "tz-float-master to open on side_bias",
+        lambda: not floating("tz-float-master") and zone_of("tz-float-master") == "left" and zone_of("tz-float-side") == "center",
+    )
+
+    # A drag floats the window while it moves. Released over a floating window in the center column, the
+    # untagged window goes back to its slot on the right instead of being placed like a new one on side_bias.
+    spawn("tz-float-drag")
+    wait_for("tz-float-drag to open on side_bias", lambda: client("tz-float-drag") is not None and zone_of("tz-float-drag") == "left")
+    move("tz-float-drag", "right")
+    wait_for("tz-float-drag to move to the center", lambda: zone_of("tz-float-drag") == "center")
+    move("tz-float-drag", "right")
+    wait_for("tz-float-drag to move to the right", lambda: zone_of("tz-float-drag") == "right")
+    toggle_float("tz-float-side")
+    wait_for("tz-float-side to float over the center", lambda: floating("tz-float-side") and zone_of("tz-float-master") == "center")
+
+    def center_of(title):
+        c = client(title)
+        return (c["at"][0] + c["size"][0] // 2, c["at"][1] + c["size"][1] // 2)
+
+    column, over = client("tz-float-master"), client("tz-float-side")
+    drop_x0 = max(column["at"][0], over["at"][0])
+    drop_x1 = min(column["at"][0] + column["size"][0], over["at"][0] + over["size"][0])
+    assert drop_x0 < drop_x1, "tz-float-side does not overlap the center column"
+    drop_point = ((drop_x0 + drop_x1) // 2, over["at"][1] + over["size"][1] // 2)
+
+    def cursor_cmd(x, y):
+        return f"{hyprctl} dispatch " + shlex.quote(f"hl.dsp.cursor.move({{ x = {x}, y = {y} }})")
+
+    # wtype holds SUPER+F12 while the cursor moves. One foreground shell keeps it alive until it releases,
+    # and the client list taken mid-drag shows the window floating. The hold leaves seconds of slack after
+    # the snapshot for slow VMs.
+    start_x, start_y = center_of("tz-float-drag")
+    drag_script = "\n".join([
+        cursor_cmd(start_x, start_y),
+        "sleep 0.5",
+        "wtype -M logo -P F12 -s 8000 -p F12 -m logo > /tmp/hyprtrizone-drag.log 2>&1 &",
+        "sleep 0.8",
+        cursor_cmd(start_x - 40, start_y),
+        "sleep 0.3",
+        cursor_cmd(*drop_point),
+        "sleep 0.3",
+        f"{hyprctl} -j clients > /tmp/hyprtrizone-drag-clients.json",
+        "wait",
+    ])
+    machine.succeed("su - alice -c " + shlex.quote(f"{client_env} {ipc_env} sh -c {shlex.quote(drag_script)}"))
+    mid_drag = json.loads(machine.succeed("cat /tmp/hyprtrizone-drag-clients.json"))
+    if not any(c["title"] == "tz-float-drag" and c["floating"] for c in mid_drag):
+        dump_logs()
+        raise Exception("SUPER+F12 did not start a drag of tz-float-drag")
+    wait_for("the drag to end", lambda: not floating("tz-float-drag"))
+    hold(
+        "tz-float-drag to return to the right",
+        lambda: zone_of("tz-float-drag") == "right" and zone_of("tz-float-master") == "center",
+    )
+
+    for title in ["tz-float-master", "tz-float-side", "tz-float-drag"]:
+        close(title)
+    hypr("eval " + shlex.quote('hl.config({ plugin = { hyprtrizone = { side_bias = "right" } } })'))
     dispatch_lua('hl.dsp.focus({ workspace = "1" })')
     wait_for("workspace 1 to be active", lambda: json.loads(hypr("-j activeworkspace"))["id"] == 1)
 
