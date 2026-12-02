@@ -48,15 +48,19 @@ the example file enables wheel scrolling and binds the F-keys.
 
 1. Switch every workspace to the `master` layout, so no workspace uses the old
    plugin code.
-2. Unload earlier development copies and `hyprtrizoneLayout.so` from the
-   repository root.
+2. Unload earlier development copies, `hyprtrizoneLayout.so` from the
+   repository root, and installed copies: the path in
+   `/etc/xdg/hypr/hyprtrizone_plugin.lua` from the NixOS module and
+   `~/.local/lib/hyprtrizone/hyprtrizoneLayout.so` from the Omarchy setup.
 3. Copy the build to `hyprtrizoneLayout-live-<pid>.so` and load it. The unique
    name keeps `dlopen` from reusing the old library.
 4. Switch the layout to `hyprtrizone`.
 
-The script sets `general.layout` globally, whatever it was before. It does not
-unload a copy loaded from elsewhere, such as the Nix store path used by the
-NixOS module. Remove that from your configuration while developing.
+The script sets `general.layout` globally, whatever it was before. Hyprland
+does not list plugin paths, so a copy loaded from any other path stays loaded
+and keeps handling the layout. The script then exits with an error, and you
+unload that copy with `hyprctl plugin unload <path>`. The next Hyprland start
+loads your configured copy again.
 
 ## Tests
 
