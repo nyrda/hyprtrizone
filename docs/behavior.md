@@ -31,6 +31,11 @@ On its side, the window opens below the focused row, or below the row under the
 pointer. If neither is on that side, it opens at the end of the stack. The
 stack scrolls just far enough to show the new window.
 
+A floating window that you tile again is placed by the same rules, as if it had
+just opened. An untagged master that you float and tile again does not get the
+center back from a window promoted in its place while it floated. Dragging a
+tiled window floats it only while it moves and is not affected.
+
 Windows that return to a workspace, for example after a layout switch or
 through workspace following, keep their previous zone instead. A window
 returning to the same workspace also gets back its row and pair.
