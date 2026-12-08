@@ -125,17 +125,17 @@
         "xdph": "xdph"
       },
       "locked": {
-        "lastModified": 1796662622,
-        "narHash": "sha256-MyIgvqF8rNv32RkC0e14F6tKW+YYuaJmC9ScdGxf8PM=",
+        "lastModified": 1796670606,
+        "narHash": "sha256-5gjtf5rB1tnYDH0p0pJQnPEgbHAwya/JOx7/lzRmtHk=",
         "owner": "hyprwm",
         "repo": "Hyprland",
-        "rev": "624f37e768d9ad3c007266bcd34f1475e1707280",
+        "rev": "361cb009d331c0a17f9138e0c52c0ad2c7c92592",
         "type": "github"
       },
       "original": {
         "owner": "hyprwm",
         "repo": "Hyprland",
-        "rev": "624f37e768d9ad3c007266bcd34f1475e1707280",
+        "rev": "361cb009d331c0a17f9138e0c52c0ad2c7c92592",
         "type": "github"
       }
     },
