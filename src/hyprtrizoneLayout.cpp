@@ -15,10 +15,10 @@
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/helpers/MiscFunctions.hpp>
-#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
-#include <hyprland/src/managers/fullscreen/handler/FullscreenHandler.hpp>
-#include <hyprland/src/managers/input/InputManager.hpp>
-#include <hyprland/src/managers/SessionLockManager.hpp>
+#include <hyprland/src/fullscreen/FullscreenController.hpp>
+#include <hyprland/src/fullscreen/handler/FullscreenHandler.hpp>
+#include <hyprland/src/input/InputManager.hpp>
+#include <hyprland/src/sessionLock/SessionLockManager.hpp>
 #include <hyprland/src/keybinds/Manager.hpp>
 #include <hyprland/src/keybinds/Resolver.hpp>
 #include <hyprland/src/pointer/PointerController.hpp>
@@ -29,7 +29,7 @@
 #include <hyprland/src/render/decorations/CHyprGroupBarDecoration.hpp>
 #include <hyprland/src/render/decorations/IHyprWindowDecoration.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
-#include <hyprland/src/state/WorkspaceState.hpp>
+#include <hyprland/src/state/workspace/State.hpp>
 #include <hyprutils/string/VarList2.hpp>
 #include "StackIndicatorPassElement.hpp"
 
@@ -212,19 +212,19 @@ bool CHyprtrizoneAlgorithm::handleWheelEvent(const IPointer::SAxisEvent& event) 
         return false;
 
     const auto mods = Keybinds::modMaskFromString(modsConfig);
-    if (!mods || g_pInputManager->getModsFromAllKBs() != mods)
+    if (!mods || Input::mgr()->getModsFromAllKBs() != mods)
         return false;
 
     // Leave the event alone where Hyprland would not run a bind either.
     static CConfigValue<Config::INTEGER> disableKeybindGrabbing{"binds:disable_keybind_grabbing"};
-    if (g_pSessionLockManager->isSessionLocked() || PROTO::inputCapture->isCaptured() || !Keybinds::mgr()->currentSubmap().empty() ||
+    if (SessionLock::mgr()->isSessionLocked() || PROTO::inputCapture->isCaptured() || !Keybinds::mgr()->currentSubmap().empty() ||
         (!*disableKeybindGrabbing && PROTO::shortcutsInhibit->isInhibited()))
         return false;
 
     if (!CHyprtrizoneGlobals::isScrollingEnabled())
         return false;
 
-    const auto cursor  = g_pInputManager->getMouseCoordsInternal();
+    const auto cursor  = Input::mgr()->getMouseCoordsInternal();
     const auto monitor = State::monitorState()->query().vec(cursor).run();
     if (!monitor)
         return false;
@@ -362,7 +362,7 @@ eHyprtrizoneZone CHyprtrizoneAlgorithm::getZoneAtCursor() const {
     float leftEnd     = WORKAREA.x + sideWidth;
     float rightStart  = WORKAREA.x + sideWidth + masterWidth;
 
-    const auto CURSOR = g_pInputManager->getMouseCoordsInternal();
+    const auto CURSOR = Input::mgr()->getMouseCoordsInternal();
 
     if (CURSOR.x < leftEnd)
         return HYPRTRIZONE_ZONE_LEFT;
@@ -1031,7 +1031,7 @@ void CHyprtrizoneAlgorithm::applyNodeDataToWindow(SNodeData* pNode) {
     PWINDOW->updateWindowData();
 
     if (!validMapped(PWINDOW)) {
-        Log::logger->log(Log::ERR, "Hyprtrizone: Node holding invalid window!");
+        Log::logger()->log(Log::ERR, "Hyprtrizone: Node holding invalid window!");
         return;
     }
 
@@ -1052,9 +1052,9 @@ void CHyprtrizoneAlgorithm::applyNodeDataToWindow(SNodeData* pNode) {
     const auto                           animateDisabled = *animateManualResizes == 0;
 
     if (m_forceWarps && animateDisabled) {
-        g_pHyprRenderer->damageWindow(PWINDOW);
+        Render::renderer()->damageWindow(PWINDOW);
         target->warpPositionSize();
-        g_pHyprRenderer->damageWindow(PWINDOW);
+        Render::renderer()->damageWindow(PWINDOW);
     }
 
     PWINDOW->presentation().updateDecorations();
@@ -1221,7 +1221,7 @@ void CHyprtrizoneAlgorithm::newTarget(SP<Layout::ITarget> target) {
         if (auto it = matchesSideAnchor(Desktop::focusState()->window()); it != m_nodes.end())
             return it;
 
-        const auto cursorPos = g_pInputManager->getMouseCoordsInternal();
+        const auto cursorPos = Input::mgr()->getMouseCoordsInternal();
         const auto pwindowAt = Desktop::viewState()->hitTest().windowAt(
             cursorPos, Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS | Desktop::View::ALLOW_FLOATING, target->window());
         return matchesSideAnchor(pwindowAt);
@@ -1493,10 +1493,10 @@ bool CHyprtrizoneAlgorithm::placeTargetOnWindow(SP<Layout::ITarget> target, PHLW
 // ─── movedTarget ───────────────────────────────────────────────────────────
 
 void CHyprtrizoneAlgorithm::movedTarget(SP<Layout::ITarget> target, std::optional<Vector2D> focalPoint) {
-    const bool isDrag = g_layoutManager->dragController()->wasDraggingWindow() &&
-                        g_layoutManager->dragController()->mode() == MBIND_MOVE;
+    const bool isDrag = Layout::mgr()->dragController()->wasDraggingWindow() &&
+                        Layout::mgr()->dragController()->mode() == MBIND_MOVE;
 
-    const auto MOUSECOORDS = g_pInputManager->getMouseCoordsInternal();
+    const auto MOUSECOORDS = Input::mgr()->getMouseCoordsInternal();
     auto       PWINDOW     = target->window();
 
     // If dragging, check if we dropped onto an existing window in this layout
@@ -1647,8 +1647,8 @@ void CHyprtrizoneAlgorithm::removeTarget(SP<Layout::ITarget> target) {
     if (!pNode)
         return;
 
-    const bool isDraggedTarget = g_layoutManager->dragController()->target() == target &&
-                                 g_layoutManager->dragController()->mode() == MBIND_MOVE;
+    const bool isDraggedTarget = Layout::mgr()->dragController()->target() == target &&
+                                 Layout::mgr()->dragController()->mode() == MBIND_MOVE;
 
     auto PWINDOW = target->window();
     if (PWINDOW) {
@@ -1822,7 +1822,7 @@ void CHyprtrizoneAlgorithm::recalculate(Layout::eRecalculateReason) {
     if (!PMONITOR)
         return;
 
-    g_pHyprRenderer->damageMonitor(PMONITOR);
+    Render::renderer()->damageMonitor(PMONITOR);
 
     // Same as the built-in layouts: a covering fullscreen window is placed by the fullscreen handler.
     if (Fullscreen::controller()->hasFullscreen(workspace(), true)) {
@@ -1953,9 +1953,9 @@ void CHyprtrizoneAlgorithm::swapTargets(SP<Layout::ITarget> a, SP<Layout::ITarge
     auto winA = a->window();
     auto winB = b->window();
     if (winA)
-        g_pHyprRenderer->damageWindow(winA);
+        Render::renderer()->damageWindow(winA);
     if (winB)
-        g_pHyprRenderer->damageWindow(winB);
+        Render::renderer()->damageWindow(winB);
 
     recalculate();
 }
@@ -2153,9 +2153,9 @@ Config::ErrorResult CHyprtrizoneAlgorithm::layoutMsg(const std::string_view& sv)
         Desktop::focusState()->fullWindowFocus(PWINDOWTOCHANGETO, Desktop::FOCUS_REASON_KEYBIND);
         Pointer::pointerController()->warpTo(PWINDOWTOCHANGETO->middle());
 
-        g_pInputManager->m_forcedFocus = PWINDOWTOCHANGETO;
-        g_pInputManager->simulateMouseMovement();
-        g_pInputManager->m_forcedFocus.reset();
+        Input::mgr()->m_forcedFocus = PWINDOWTOCHANGETO;
+        Input::mgr()->simulateMouseMovement();
+        Input::mgr()->m_forcedFocus.reset();
     };
 
     CVarList2 vars(std::string(sv), 0, ' ');
@@ -2189,7 +2189,7 @@ Config::ErrorResult CHyprtrizoneAlgorithm::layoutMsg(const std::string_view& sv)
 
         for (auto& m : State::monitorState()->monitors()) {
             if (m)
-                g_layoutManager->recalculateMonitor(m);
+                Layout::mgr()->recalculateMonitor(m);
         }
 
         return {};
@@ -2208,7 +2208,7 @@ Config::ErrorResult CHyprtrizoneAlgorithm::layoutMsg(const std::string_view& sv)
 
         for (auto& m : State::monitorState()->monitors()) {
             if (m)
-                g_layoutManager->recalculateMonitor(m);
+                Layout::mgr()->recalculateMonitor(m);
         }
 
         return {};
@@ -2237,7 +2237,7 @@ Config::ErrorResult CHyprtrizoneAlgorithm::layoutMsg(const std::string_view& sv)
 
         for (auto& m : State::monitorState()->monitors()) {
             if (m)
-                g_layoutManager->recalculateMonitor(m);
+                Layout::mgr()->recalculateMonitor(m);
         }
 
         return {};
@@ -2578,9 +2578,9 @@ void CHyprtrizoneAlgorithm::renderStackIndicators(PHLMONITOR PMONITOR, Render::C
 
     static const auto FULL_REGION = CRegion{0, 0, INT32_MAX, INT32_MAX};
 
-    Render::GL::g_pHyprOpenGL->setCapStatus(GL_STENCIL_TEST, false);
-    Render::GL::g_pHyprOpenGL->setCapStatus(GL_SCISSOR_TEST, false);
-    Render::GL::g_pHyprOpenGL->scissor(ctx, static_cast<const pixman_box32*>(nullptr));
+    Render::GL::gl()->setCapStatus(GL_STENCIL_TEST, false);
+    Render::GL::gl()->setCapStatus(GL_SCISSOR_TEST, false);
+    Render::GL::gl()->scissor(ctx, static_cast<const pixman_box32*>(nullptr));
 
     const auto indicatorWidth       = getPluginInt("plugin:hyprtrizone:indicator_width", 112);
     const auto indicatorHeight      = getPluginInt("plugin:hyprtrizone:indicator_height", 40);
@@ -2650,15 +2650,15 @@ void CHyprtrizoneAlgorithm::renderStackIndicators(PHLMONITOR PMONITOR, Render::C
             badge.scale(PMONITOR->m_scale);
             badge.round();
 
-            Render::GL::g_pHyprOpenGL->renderRect(ctx, badge, CHyprColor{0.08f, 0.08f, 0.08f, badgeAlpha}, {.damage = &FULL_REGION, .round = (int)(12 * PMONITOR->m_scale)});
+            Render::GL::gl()->renderRect(ctx, badge, CHyprColor{0.08f, 0.08f, 0.08f, badgeAlpha}, {.damage = &FULL_REGION, .round = (int)(12 * PMONITOR->m_scale)});
 
-            const auto textTex = g_pHyprRenderer->renderText(std::to_string(value), textColor, std::max(8, (int)(fontSize * PMONITOR->m_scale)), false, "", 0, 900);
+            const auto textTex = Render::renderer()->renderText(std::to_string(value), textColor, std::max(8, (int)(fontSize * PMONITOR->m_scale)), false, "", 0, 900);
             if (!textTex)
                 return;
 
             CBox textBox = {badge.x + (badge.w - textTex->m_size.x) / 2.f, badge.y + (badge.h - textTex->m_size.y) / 2.f, textTex->m_size.x, textTex->m_size.y};
             textBox.round();
-            Render::GL::g_pHyprOpenGL->renderTexture(ctx, textTex, textBox, {.damage = &FULL_REGION});
+            Render::GL::gl()->renderTexture(ctx, textTex, textBox, {.damage = &FULL_REGION});
         };
 
         drawBadge(contentBox.y + badgePad, hiddenAbove);

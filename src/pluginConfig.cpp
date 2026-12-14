@@ -17,7 +17,7 @@ namespace {
     void addValue(HANDLE handle, Args&&... args) {
         auto value = makeShared<T>(std::forward<Args>(args)...);
         if (!HyprlandAPI::addConfigValueV2(handle, value))
-            Log::logger->log(Log::ERR, "hyprtrizone config: failed to register {}", value->name());
+            Log::logger()->log(Log::ERR, "hyprtrizone config: failed to register {}", value->name());
         g_values.emplace_back(std::move(value));
     }
 
