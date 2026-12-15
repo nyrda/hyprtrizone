@@ -4,7 +4,7 @@
   # Hyprland's own flake at a main commit ahead of the next release, prebuilt on hyprland.cachix.org.
   # Everything else, including nixpkgs for the test VMs, comes from its package set (nix/pkgs.nix).
   # Do not make it follow another nixpkgs: that changes the derivation, and nothing has it prebuilt.
-  inputs.hyprland.url = "github:hyprwm/Hyprland/73dbaf0953a56e5029801f2b732f121b04e680ff";
+  inputs.hyprland.url = "github:hyprwm/Hyprland/f076bd91896d0b268d671c9160e5c2ca9a34c09c";
 
   outputs =
     { self, hyprland }:
