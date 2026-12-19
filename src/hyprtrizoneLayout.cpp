@@ -2153,9 +2153,7 @@ Config::ErrorResult CHyprtrizoneAlgorithm::layoutMsg(const std::string_view& sv)
         Desktop::focusState()->fullWindowFocus(PWINDOWTOCHANGETO, Desktop::FOCUS_REASON_KEYBIND);
         Pointer::pointerController()->warpTo(PWINDOWTOCHANGETO->middle());
 
-        Input::mgr()->m_forcedFocus = PWINDOWTOCHANGETO;
-        Input::mgr()->simulateMouseMovement();
-        Input::mgr()->m_forcedFocus.reset();
+        Input::mgr()->refocusForced(PWINDOWTOCHANGETO);
     };
 
     CVarList2 vars(std::string(sv), 0, ' ');
