@@ -24,6 +24,7 @@
 #include <hyprland/src/pointer/PointerController.hpp>
 #include <hyprland/src/protocols/InputCapture.hpp>
 #include <hyprland/src/protocols/ShortcutsInhibit.hpp>
+#include <hyprland/src/output/Damage.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/decorations/CHyprGroupBarDecoration.hpp>
@@ -1052,9 +1053,9 @@ void CHyprtrizoneAlgorithm::applyNodeDataToWindow(SNodeData* pNode) {
     const auto                           animateDisabled = *animateManualResizes == 0;
 
     if (m_forceWarps && animateDisabled) {
-        Render::renderer()->damageWindow(PWINDOW);
+        Monitor::Damage::window(PWINDOW);
         target->warpPositionSize();
-        Render::renderer()->damageWindow(PWINDOW);
+        Monitor::Damage::window(PWINDOW);
     }
 
     PWINDOW->presentation().updateDecorations();
@@ -1822,7 +1823,7 @@ void CHyprtrizoneAlgorithm::recalculate(Layout::eRecalculateReason) {
     if (!PMONITOR)
         return;
 
-    Render::renderer()->damageMonitor(PMONITOR);
+    Monitor::Damage::monitor(PMONITOR);
 
     // Same as the built-in layouts: a covering fullscreen window is placed by the fullscreen handler.
     if (Fullscreen::controller()->hasFullscreen(workspace(), true)) {
@@ -1953,9 +1954,9 @@ void CHyprtrizoneAlgorithm::swapTargets(SP<Layout::ITarget> a, SP<Layout::ITarge
     auto winA = a->window();
     auto winB = b->window();
     if (winA)
-        Render::renderer()->damageWindow(winA);
+        Monitor::Damage::window(winA);
     if (winB)
-        Render::renderer()->damageWindow(winB);
+        Monitor::Damage::window(winB);
 
     recalculate();
 }
