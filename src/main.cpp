@@ -103,7 +103,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
             return;
 
         if (CHyprtrizoneAlgorithm::activeOnMonitor(monitor)) {
-            g_pHyprRenderer->addPassElement(event.context->get(), makeUnique<CStackIndicatorPassElement>());
+            Render::renderer()->addPassElement(event.context->get(), makeUnique<CStackIndicatorPassElement>());
         }
     });
 
@@ -188,8 +188,8 @@ APICALL EXPORT void PLUGIN_EXIT() {
     // The renderer can still be holding plugin-owned pass elements from the
     // previous frame. Clear them while this .so is still loaded so their
     // destructors do not run after unload.
-    if (g_pHyprRenderer)
-        g_pHyprRenderer->context().m_pass.clear();
+    if (Render::renderer())
+        Render::renderer()->context().m_pass.clear();
 
     HyprlandAPI::removeAlgo(PHANDLE, "hyprtrizone");
 }

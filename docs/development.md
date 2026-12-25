@@ -74,6 +74,7 @@ with a 1920×1080 output and checks:
 - fullscreen entry, exit, and closing,
 - pairing on insertion, and pairs splitting when a member leaves,
 - keyboard moves between columns and rows,
+- `focusmaster` and `swapwithmaster`, including focus and pointer position,
 - every drag-and-drop case, through `dropon`,
 - grouping and ungrouping a window,
 - switching layouts and back with rows and pairs intact, and opening windows
