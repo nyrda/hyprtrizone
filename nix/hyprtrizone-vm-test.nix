@@ -641,6 +641,62 @@ in
     dispatch_lua('hl.dsp.focus({ workspace = "1" })')
     wait_for("workspace 1 to be active", lambda: json.loads(hypr("-j activeworkspace"))["id"] == 1)
 
+    # focusmaster and swapwithmaster switch focus with the pointer: it lands in the middle of the window, and the
+    # window gets the focus even with a floating window under the pointer.
+    def box(title):
+        c = client(title)
+        return (c["at"], c["size"])
+
+    def pointer_on(title):
+        pos = json.loads(hypr("-j cursorpos"))
+        x, y = center_of(title)
+        return abs(pos["x"] - x) <= 1 and abs(pos["y"] - y) <= 1
+
+    def focused_with_pointer(title):
+        return lambda: active_title() == title and pointer_on(title)
+
+    dispatch_lua('hl.dsp.focus({ workspace = "5" })')
+    wait_for("workspace 5 to be active", lambda: json.loads(hypr("-j activeworkspace"))["id"] == 5)
+    spawn("tz-focus-center")
+    wait_for("tz-focus-center to take the center", lambda: client("tz-focus-center") is not None and zone_of("tz-focus-center") == "center")
+    spawn("tz-focus-side")
+    wait_for("tz-focus-side to open on side_bias", lambda: client("tz-focus-side") is not None and zone_of("tz-focus-side") == "right")
+    center_slot, side_slot = box("tz-focus-center"), box("tz-focus-side")
+
+    focus("tz-focus-side")
+    dispatch_lua('hl.dsp.layout("focusmaster")')
+    hold("focusmaster to focus the center", focused_with_pointer("tz-focus-center"))
+    dispatch_lua('hl.dsp.layout("swapwithmaster")')
+    hold("swapwithmaster to focus the side window from the center", focused_with_pointer("tz-focus-side"))
+    assert (box("tz-focus-center"), box("tz-focus-side")) == (center_slot, side_slot), "switching focus moved a window"
+
+    dispatch_lua('hl.dsp.layout("swapwithmaster")')
+    hold("swapwithmaster to exchange the side window with the center", lambda: (box("tz-focus-side"), box("tz-focus-center")) == (center_slot, side_slot))
+    focus("tz-focus-center")
+    dispatch_lua('hl.dsp.layout("swapwithmaster")')
+    hold("swapwithmaster to exchange them back", lambda: (box("tz-focus-center"), box("tz-focus-side")) == (center_slot, side_slot))
+
+    spawn("tz-focus-over")
+    wait_for("tz-focus-over to open", lambda: client("tz-focus-over") is not None)
+    dispatch_lua('hl.dsp.window.float({ action = "toggle", window = "title:^tz-focus-over$" })')
+    wait_for("tz-focus-over to float", lambda: floating("tz-focus-over"))
+    dispatch_lua('hl.dsp.window.center({ window = "title:^tz-focus-over$" })')
+
+    def covers_middle_of_center():
+        (x, y), (w, h) = box("tz-focus-over")
+        cx, cy = center_of("tz-focus-center")
+        return x < cx < x + w and y < cy < y + h
+
+    wait_for("tz-focus-over to cover the middle of the center", covers_middle_of_center)
+    focus("tz-focus-side")
+    dispatch_lua('hl.dsp.layout("focusmaster")')
+    hold("focusmaster to focus the center below a floating window", focused_with_pointer("tz-focus-center"))
+
+    for title in ["tz-focus-over", "tz-focus-side", "tz-focus-center"]:
+        close(title)
+    dispatch_lua('hl.dsp.focus({ workspace = "1" })')
+    wait_for("workspace 1 to be active", lambda: json.loads(hypr("-j activeworkspace"))["id"] == 1)
+
     dispatch_lua('hl.dsp.exec_cmd("foot -T tz-exec sh -c \'sleep 900\'", { workspace = "2 silent" })')
     wait_for("exec_cmd window to open on workspace 2", lambda: client("tz-exec") is not None and client("tz-exec")["workspace"]["id"] == 2)
     machine.succeed(f"{ipc_env} {hyprctl} plugin list | grep -q hyprtrizone")
